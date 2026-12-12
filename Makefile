@@ -1,3 +1,9 @@
+ifeq ($(PUPPET_PATH),)
+PUPPET_PATH := ../puppet/
+else
+PUPPET_PATH := $(PUPPET_PATH)/
+endif
+
 all:
 
 check:
@@ -15,6 +21,13 @@ check:
 	GNUPGHOME=$${PWD}/gnupghome bash ./autosign.bash
 	@echo Performing the verification run ...
 	GNUPGHOME=$${PWD}/gnupghome bash ./autosign.bash
+
+# This is a helper for infra
+update-puppet:
+	OLD_COMMIT=$$(grep scriptrev $(PUPPET_PATH)/dist/openpgp_auth_key/manifests/init.pp | cut -d"'" -f2 | head -n1); \
+	NEW_COMMIT=$$(git rev-parse HEAD); \
+	sed -i -e "/.scriptrev = /s/$${OLD_COMMIT}/$${NEW_COMMIT}/" $(PUPPET_PATH)/dist/openpgp_auth_key/manifests/init.pp; \
+	{ printf "openpgp_auth_key: update\n\n" ; git shortlog $${OLD_COMMIT}..$${NEW_COMMIT} ; } | git -C $(PUPPET_PATH) commit --signoff dist/openpgp_auth_key/manifests/init.pp -F -;
 
 clean:
 	rm -rf gnupghome ldap.txt signed.txt to-send.txt
